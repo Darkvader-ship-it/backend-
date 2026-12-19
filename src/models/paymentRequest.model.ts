@@ -3,6 +3,9 @@ import { newId } from '@/utils/helpers';
 
 export type PaymentRequestStatus = 'pending' | 'paid' | 'expired' | 'cancelled';
 
+/** Max expired requests returned per listExpired call. */
+export const EXPIRED_BATCH_SIZE = 100;
+
 interface RequestRow {
   id: string;
   transaction_id: string;
@@ -108,10 +111,12 @@ export const PaymentRequestModel = {
     return row && toRequest(row);
   },
 
-  listExpired(nowIso: string): PaymentRequest[] {
+  listExpired(nowIso: string, limit = EXPIRED_BATCH_SIZE): PaymentRequest[] {
     const rows = getDb()
-      .prepare("SELECT * FROM payment_requests WHERE status = 'pending' AND expires_at <= ?")
-      .all(nowIso) as unknown as RequestRow[];
+      .prepare(
+        "SELECT * FROM payment_requests WHERE status = 'pending' AND expires_at <= ? ORDER BY expires_at LIMIT ?",
+      )
+      .all(nowIso, limit) as unknown as RequestRow[];
     return rows.map(toRequest);
   },
 

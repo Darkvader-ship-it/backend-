@@ -51,7 +51,10 @@ export const toProduct = (r: ProductRow): Product => ({
   stock: r.stock,
   lowStockThreshold: r.low_stock_threshold,
   active: r.active === 1,
-  lowStock: r.stock <= r.low_stock_threshold,
+  // Getter: recomputed from the current stock on each read, not frozen at mapping time.
+  get lowStock() {
+    return this.stock <= this.lowStockThreshold;
+  },
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });

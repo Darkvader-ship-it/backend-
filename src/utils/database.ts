@@ -100,7 +100,7 @@ CREATE TABLE IF NOT EXISTS payments (
   id TEXT PRIMARY KEY,
   transaction_id TEXT NOT NULL REFERENCES transactions(id),
   method TEXT NOT NULL CHECK (method IN ('cash', 'card', 'stellar')),
-  amount_cents INTEGER NOT NULL,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
   tendered_cents INTEGER,
   change_cents INTEGER,
   status TEXT NOT NULL CHECK (status IN ('pending', 'completed', 'failed')),
@@ -404,11 +404,9 @@ export function addColumnWithDefault(
     typeDef.toUpperCase().includes('NOT NULL') && !typeDef.toUpperCase().includes('DEFAULT')
       ? `${typeDef} ${defaultClause}`
       : typeDef;
-  try {
-    getDb().exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
-  } catch (err: unknown) {
-    if (!(err as Error)?.message?.includes('duplicate column name')) {
-      throw err;
-    }
-  }
+  // Check the schema rather than matching SQLite's error text, which varies by
+  // version. Any error from ALTER TABLE itself is re-thrown.
+  const existing = getDb().prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (existing.some((c) => c.name === column)) return;
+  getDb().exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
 }

@@ -9,7 +9,11 @@
 import { config } from '@/config/config';
 import { AppError, badRequest, conflict, notFound } from '@/middleware/error.middleware';
 import { PaymentModel, type Payment } from '@/models/payment.model';
-import { PaymentRequestModel, type PaymentRequest } from '@/models/paymentRequest.model';
+import {
+  EXPIRED_BATCH_SIZE,
+  PaymentRequestModel,
+  type PaymentRequest,
+} from '@/models/paymentRequest.model';
 import { TransactionModel, type Transaction } from '@/models/transaction.model';
 import type { IncomingPayment } from '@/services/horizon';
 import * as horizon from '@/services/horizon';
@@ -306,12 +310,18 @@ export function cancelPaymentRequest(requestId: string): PaymentRequest {
  * unless another payment already went towards it.
  */
 export function expireStaleRequests(now = new Date()): number {
-  const stale = PaymentRequestModel.listExpired(now.toISOString());
-  for (const request of stale) {
-    PaymentRequestModel.setStatus(request.id, 'expired');
-    const sale = TransactionModel.findById(request.transactionId);
-    if (sale?.status === 'pending' && sale.paidCents === 0) TransactionModel.void(sale.id);
-    emit('payment:expired', PaymentRequestModel.findById(request.id));
+  const nowIso = now.toISOString();
+  let total = 0;
+  // Each pass marks its batch as expired, so the next listExpired returns the rest.
+  for (;;) {
+    const stale = PaymentRequestModel.listExpired(nowIso, EXPIRED_BATCH_SIZE);
+    for (const request of stale) {
+      PaymentRequestModel.setStatus(request.id, 'expired');
+      const sale = TransactionModel.findById(request.transactionId);
+      if (sale?.status === 'pending' && sale.paidCents === 0) TransactionModel.void(sale.id);
+      emit('payment:expired', PaymentRequestModel.findById(request.id));
+    }
+    total += stale.length;
+    if (stale.length < EXPIRED_BATCH_SIZE) return total;
   }
-  return stale.length;
 }
