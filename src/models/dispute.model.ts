@@ -1,6 +1,6 @@
 import { getDb, withTransaction } from '@/utils/database';
 import { AppError } from '@/middleware/error.middleware';
-import { newId } from '@/utils/helpers';
+import { newId, type Pagination } from '@/utils/helpers';
 
 export type DisputeStatus = 'open' | 'under_review' | 'resolved' | 'rejected';
 export type DisputeReason = 'incorrect_amount' | 'duplicate_charge' | 'item_not_received' | 'other';
@@ -92,18 +92,20 @@ export const DisputeModel = {
     return rows.map(toDispute);
   },
 
-  list(filter: { status?: DisputeStatus } = {}): Dispute[] {
+  list(
+    filter: { status?: DisputeStatus } = {},
+    page: Pagination = { page: 1, limit: 20, offset: 0 },
+  ): { items: Dispute[]; total: number } {
     const db = getDb();
-    if (filter.status) {
-      const rows = db
-        .prepare('SELECT * FROM disputes WHERE status = ? ORDER BY created_at DESC')
-        .all(filter.status) as unknown as DisputeRow[];
-      return rows.map(toDispute);
-    }
+    const where = filter.status ? 'WHERE status = ?' : '';
+    const params: string[] = filter.status ? [filter.status] : [];
+    const total = (
+      db.prepare(`SELECT COUNT(*) AS n FROM disputes ${where}`).get(...params) as { n: number }
+    ).n;
     const rows = db
-      .prepare('SELECT * FROM disputes ORDER BY created_at DESC')
-      .all() as unknown as DisputeRow[];
-    return rows.map(toDispute);
+      .prepare(`SELECT * FROM disputes ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
+      .all(...params, page.limit, page.offset) as unknown as DisputeRow[];
+    return { items: rows.map(toDispute), total };
   },
 
   updateStatus(

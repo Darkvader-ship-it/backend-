@@ -1,5 +1,12 @@
+import { AppError } from '@/middleware/error.middleware';
 import { getDb } from '@/utils/database';
 import { newId } from '@/utils/helpers';
+import { regenerateMemoToken } from '@/utils/memo';
+
+const MEMO_ATTEMPTS = 3;
+
+const isMemoConflict = (err: unknown): boolean =>
+  err instanceof Error && /UNIQUE constraint failed: payment_requests\.memo/.test(err.message);
 
 export type PaymentRequestStatus = 'pending' | 'paid' | 'expired' | 'cancelled';
 
@@ -60,24 +67,39 @@ export const PaymentRequestModel = {
     input: Omit<PaymentRequest, 'id' | 'status' | 'txHash' | 'payer' | 'paidAt' | 'createdAt'>,
   ): PaymentRequest {
     const id = newId();
-    getDb()
-      .prepare(
-        `INSERT INTO payment_requests
-           (id, transaction_id, destination, asset_code, asset_issuer, amount, memo, uri, status, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
-      )
-      .run(
-        id,
-        input.transactionId,
-        input.destination,
-        input.assetCode,
-        input.assetIssuer,
-        input.amount,
-        input.memo,
-        input.uri,
-        input.expiresAt,
-      );
-    return this.findById(id)!;
+    let memo = input.memo;
+    for (let attempt = 1; attempt <= MEMO_ATTEMPTS; attempt++) {
+      try {
+        getDb()
+          .prepare(
+            `INSERT INTO payment_requests
+               (id, transaction_id, destination, asset_code, asset_issuer, amount, memo, uri, status, expires_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+          )
+          .run(
+            id,
+            input.transactionId,
+            input.destination,
+            input.assetCode,
+            input.assetIssuer,
+            input.amount,
+            memo,
+            input.uri,
+            input.expiresAt,
+          );
+        return this.findById(id)!;
+      } catch (err) {
+        if (!isMemoConflict(err)) throw err;
+        if (attempt === MEMO_ATTEMPTS) {
+          throw new AppError(
+            `Could not allocate a unique payment memo after ${MEMO_ATTEMPTS} attempts`,
+            409,
+          );
+        }
+        memo = regenerateMemoToken(memo);
+      }
+    }
+    throw new Error('unreachable');
   },
 
   findById(id: string): PaymentRequest | undefined {

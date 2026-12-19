@@ -63,3 +63,14 @@ export function buildCheckoutMemo(input: CheckoutMemoInput): string {
   }
   return memo;
 }
+
+/**
+ * Replaces the random suffix of a checkout memo (the part after the last "-")
+ * with a fresh token. Length is unchanged, so the 28-byte limit still holds.
+ * Used when a memo collides with an existing payment request.
+ */
+export function regenerateMemoToken(memo: string): string {
+  const idx = memo.lastIndexOf('-');
+  const base = idx >= 0 ? memo.slice(0, idx) : memo;
+  return `${base}-${randomToken(4)}`;
+}

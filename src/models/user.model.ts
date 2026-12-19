@@ -63,7 +63,7 @@ export const UserModel = {
   },
 
   findByEmail(email: string): User | undefined {
-    const row = getDb().prepare('SELECT * FROM users WHERE email = ?').get(email) as
+    const row = getDb().prepare('SELECT * FROM users WHERE email = ? COLLATE NOCASE').get(email) as
       UserRow | undefined;
     return row && toUser(row);
   },
