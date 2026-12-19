@@ -274,6 +274,9 @@ CREATE INDEX IF NOT EXISTS idx_withdrawals_user ON withdrawals(user_id, created_
 let sessionCleanupTimer: NodeJS.Timeout | null = null;
 
 export function startSessionCleanup(): void {
+  // Replace any timer from an earlier call so repeated calls (e.g. in tests)
+  // never leave a duplicate interval running (#322).
+  if (sessionCleanupTimer) clearInterval(sessionCleanupTimer);
   // Clean up expired sessions every 15 minutes (#126)
   sessionCleanupTimer = setInterval(
     () => {
