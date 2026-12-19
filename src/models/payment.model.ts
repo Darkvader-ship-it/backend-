@@ -1,3 +1,4 @@
+import { badRequest } from '@/middleware/error.middleware';
 import { getDb } from '@/utils/database';
 import { newId } from '@/utils/helpers';
 
@@ -51,6 +52,9 @@ export const PaymentModel = {
     changeCents?: number | null;
     stellarTxHash?: string | null;
   }): Payment {
+    if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
+      throw badRequest('Payment amount must be a positive whole number of cents');
+    }
     const id = newId();
     getDb()
       .prepare(
