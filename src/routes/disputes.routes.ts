@@ -33,7 +33,7 @@ router.get(
   validateQuery(disputesListQuerySchema),
   asyncHandler(async (req, res) => {
     const status = VALID_STATUSES.find((s) => s === req.query.status);
-    sendSuccess(res, DisputeModel.list(status ? { status } : {}));
+    sendSuccess(res, DisputeModel.list(status ? { status } : {}).items);
   }),
 );
 
