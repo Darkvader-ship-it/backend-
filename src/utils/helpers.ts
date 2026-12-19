@@ -101,16 +101,18 @@ export function encodeCursor(item: {
 }): string {
   const ts = item.createdAt ?? item.created_at ?? '';
   const tieBreaker = item.reference ?? item.id;
-  return Buffer.from(`${ts}:${tieBreaker}`).toString('base64');
+  return Buffer.from(`${ts}|${tieBreaker}`).toString('base64');
 }
 
 export function decodeCursor(cursorStr?: string): { createdAt: string; id: string } | undefined {
   if (!cursorStr) return undefined;
   try {
     const raw = Buffer.from(cursorStr, 'base64').toString('utf8');
-    // SQLite datetime strings contain ':' (HH:MM:SS), so split on the *last*
-    // separator instead of the first one.
-    const separator = raw.lastIndexOf(':');
+    // Cursors are "<createdAt>|<id>". '|' cannot appear in timestamps or ids.
+    // Cursors issued before this change used ':' and are still split on the
+    // last ':' so in-flight pagination keeps working.
+    const pipe = raw.indexOf('|');
+    const separator = pipe >= 0 ? pipe : raw.lastIndexOf(':');
     if (separator <= 0 || separator === raw.length - 1) return undefined;
     return { createdAt: raw.slice(0, separator), id: raw.slice(separator + 1) };
   } catch {

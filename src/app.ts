@@ -120,8 +120,17 @@ export function createApp(): express.Express {
   // The server 302-redirects /docs/* and /static/* to the CDN so Node.js does
   // not spend CPU streaming bytes that a CDN can serve at the edge.
   if (config.cdn.url) {
+    const cdnBase = config.cdn.url.replace(/\/+$/, '');
+    const cdnOrigin = new URL(cdnBase).origin;
     app.use(['/docs', '/static'], (req, res) => {
-      res.redirect(302, `${config.cdn.url}${req.path}`);
+      // Resolve the target and confirm it stays on the CDN origin. Paths that
+      // would resolve to another host (e.g. protocol-relative) are rejected.
+      const target = new URL(`${cdnBase}${req.path}`);
+      if (target.origin !== cdnOrigin) {
+        sendError(res, 'Invalid asset path', 400);
+        return;
+      }
+      res.redirect(302, target.toString());
     });
   }
 
