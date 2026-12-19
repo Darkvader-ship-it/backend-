@@ -357,9 +357,13 @@ export function closeDatabase(): void {
  * Runs `fn` inside a transaction. Any thrown error rolls everything back,
  * which is what keeps stock and sales consistent.
  */
-export function withTransaction<T>(fn: (db: DatabaseSync) => T): T {
+/**
+ * Runs `fn` inside a transaction. Pass `readonly = true` for read-only work so
+ * it uses BEGIN DEFERRED and does not take the write lock up front.
+ */
+export function withTransaction<T>(fn: (db: DatabaseSync) => T, readonly = false): T {
   const conn = getDb();
-  conn.exec('BEGIN IMMEDIATE');
+  conn.exec(readonly ? 'BEGIN DEFERRED' : 'BEGIN IMMEDIATE');
   try {
     const result = fn(conn);
     conn.exec('COMMIT');
