@@ -100,7 +100,7 @@ whole numbers, or the server refuses to start.
 
 | Variable | Default | Description |
 |---|---|---|
-| `WEBHOOK_SECRET` | empty | Shared secret for verifying inbound webhook signatures (HMAC-SHA256). Required once a route mounts `webhookReplayGuard`, which refuses to start with an empty secret. Use at least 32 random characters. Never commit it. See `docs/webhooks.md`. |
+| `WEBHOOK_SECRET` | none (required) | Shared secret for verifying inbound webhook signatures (HMAC-SHA256). Required. The server refuses to start while it is empty, so set it before upgrading. Use at least 32 random characters. Never commit it. See `docs/webhooks.md`. |
 | `WEBHOOK_TOLERANCE_SECONDS` | `300` | Accepted clock skew for the signed webhook timestamp, in seconds, in both directions. Signatures are also remembered for twice this long to reject replays. |
 
 ## Test runs

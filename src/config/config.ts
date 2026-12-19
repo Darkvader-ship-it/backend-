@@ -87,8 +87,9 @@ export const config = {
     keep: int('BACKUP_KEEP', 14),
   },
   webhooks: {
-    // No default: an empty secret would leave webhook routes unauthenticated.
-    secret: str('WEBHOOK_SECRET', ''),
+    // Required, no default: an empty secret would leave webhook routes
+    // unauthenticated. str() throws at startup when it is unset or empty (#321).
+    secret: str('WEBHOOK_SECRET'),
     toleranceSeconds: int('WEBHOOK_TOLERANCE_SECONDS', 300),
   },
   store: {
