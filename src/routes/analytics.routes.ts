@@ -34,10 +34,10 @@ router.get(
       .prepare(
         `SELECT date(created_at) AS day, COUNT(*) AS sales, SUM(total_cents) AS revenue
          FROM transactions
-         WHERE ${COMPLETED} AND created_at >= datetime('now', 'start of day', '-${days - 1} days')
+         WHERE ${COMPLETED} AND created_at >= datetime('now', 'start of day', ?)
          GROUP BY day ORDER BY day`,
       )
-      .all() as { day: string; sales: number; revenue: number }[];
+      .all(`-${days - 1} days`) as { day: string; sales: number; revenue: number }[];
 
     // Fill gaps so charts get one point per day, including zero days.
     const byDay = new Map(rows.map((r) => [r.day, r]));
@@ -87,10 +87,10 @@ router.get(
         `SELECT i.product_id AS productId, i.name, i.sku, SUM(i.quantity) AS units,
                 SUM(i.line_total_cents) AS revenueCents
          FROM transaction_items i JOIN transactions t ON t.id = i.transaction_id
-         WHERE t.${COMPLETED} AND t.created_at >= datetime('now', '-${days} days')
+         WHERE t.${COMPLETED} AND t.created_at >= datetime('now', ?)
          GROUP BY i.product_id ORDER BY units DESC, revenueCents DESC LIMIT ?`,
       )
-      .all(limit);
+      .all(`-${days} days`, limit);
     sendSuccess(res, rows);
   }),
 );
