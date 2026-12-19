@@ -3,13 +3,21 @@ import type Joi from 'joi';
 import { AppError } from '@/middleware/error.middleware';
 import { sanitizeDeep } from '@/utils/sanitize';
 
+/** Top-level fields that reach handlers exactly as sent, unsanitized (#327). */
+export const DEFAULT_RAW_BODY_FIELDS: readonly string[] = [
+  'password',
+  'currentPassword',
+  'newPassword',
+];
+
 /**
  * Validates and normalizes `req.body` against a Joi schema. Unknown keys are
  * stripped, all errors are reported together, and text is sanitized of
- * markup and control characters (passwords excepted).
+ * markup and control characters. Fields listed in `rawFields` (passwords by
+ * default) are passed through unchanged, because they are compared exactly.
  */
 export const validateBody =
-  (schema: Joi.ObjectSchema) =>
+  (schema: Joi.ObjectSchema, rawFields: readonly string[] = DEFAULT_RAW_BODY_FIELDS) =>
   (req: Request, _res: Response, next: NextFunction): void => {
     const { value, error } = schema.validate(req.body ?? {}, {
       abortEarly: false,
@@ -20,14 +28,17 @@ export const validateBody =
       const details = error.details.map((d) => ({ field: d.path.join('.'), message: d.message }));
       return next(new AppError('Validation failed', 400, true, details));
     }
-    // Passwords are compared exactly, so they are never rewritten.
-    const { password, currentPassword, newPassword, ...rest } = value;
-    req.body = {
-      ...sanitizeDeep(rest),
-      ...(password !== undefined && { password }),
-      ...(currentPassword !== undefined && { currentPassword }),
-      ...(newPassword !== undefined && { newPassword }),
-    };
+    // Raw fields are never rewritten; everything else is sanitized.
+    const sanitized: Record<string, unknown> = {};
+    const raw: Record<string, unknown> = {};
+    for (const [key, field] of Object.entries(value as Record<string, unknown>)) {
+      if (rawFields.includes(key)) {
+        if (field !== undefined) raw[key] = field;
+      } else {
+        sanitized[key] = field;
+      }
+    }
+    req.body = { ...sanitizeDeep(sanitized), ...raw };
     next();
   };
 
