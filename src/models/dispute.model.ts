@@ -38,6 +38,17 @@ export const DISPUTE_REASONS: DisputeReason[] = [
   'other',
 ];
 
+/**
+ * Allowed status moves: open -> under_review -> resolved/rejected. Terminal
+ * states have no outgoing moves (#330).
+ */
+const VALID_TRANSITIONS: Record<DisputeStatus, DisputeStatus[]> = {
+  open: ['under_review', 'rejected'],
+  under_review: ['resolved', 'rejected'],
+  resolved: [],
+  rejected: [],
+};
+
 const toDispute = (r: DisputeRow): Dispute => ({
   id: r.id,
   transactionId: r.transaction_id,
@@ -104,6 +115,9 @@ export const DisputeModel = {
     if (!dispute) throw new AppError('Dispute not found', 404);
     if (dispute.status === 'resolved' || dispute.status === 'rejected') {
       throw new AppError(`Dispute is already ${dispute.status}`, 409);
+    }
+    if (!VALID_TRANSITIONS[dispute.status].includes(status)) {
+      throw new AppError(`Cannot change dispute status from ${dispute.status} to ${status}`, 409);
     }
     getDb()
       .prepare(
